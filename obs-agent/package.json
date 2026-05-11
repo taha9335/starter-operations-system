@@ -1,0 +1,13 @@
+{
+  "name": "obs-relay-agent",
+  "version": "1.0.0",
+  "description": "OBS Relay Agent — connects local OBS to the cloud dashboard",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "obs-websocket-js": "^5.0.6",
+    "socket.io-client": "^4.7.5"
+  }
+}
