@@ -17,7 +17,7 @@ const OBSWebSocket = require('obs-websocket-js').default;
 // ===== CONFIGURATION =====
 const CONFIG = {
   // Cloud server URL — change this to your deployed server URL
-  SERVER_URL: process.env.SERVER_URL || 'http://localhost:3001',
+  SERVER_URL: process.env.SERVER_URL || 'https://starter-operations-system-production.up.railway.app',
   
   // OBS WebSocket settings
   OBS_HOST: process.env.OBS_HOST || 'ws://127.0.0.1:4455',
