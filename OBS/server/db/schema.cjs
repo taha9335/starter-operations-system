@@ -33,7 +33,23 @@ function initializeDatabase() {
       label TEXT NOT NULL,
       color TEXT NOT NULL DEFAULT '#25D366',
       is_active INTEGER NOT NULL DEFAULT 1,
+      connection_status TEXT NOT NULL DEFAULT 'disconnected', -- 'disconnected', 'qr_ready', 'connecting', 'connected'
+      qr_code TEXT,
+      session_data TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  // WhatsApp Messages (Chat History)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      conversation_id INTEGER NOT NULL,
+      sender_type TEXT NOT NULL CHECK(sender_type IN ('customer', 'staff', 'system')),
+      content TEXT NOT NULL,
+      message_id TEXT, -- WhatsApp message ID
+      timestamp TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
     )
   `);
 

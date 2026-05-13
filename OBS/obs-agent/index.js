@@ -18,11 +18,11 @@ const OBSWebSocket = require('obs-websocket-js').default;
 const CONFIG = {
   // Cloud server URL — change this to your deployed server URL
   SERVER_URL: process.env.SERVER_URL || 'https://bountiful-purpose-production.up.railway.app',
-  
+
   // OBS WebSocket settings
   OBS_HOST: process.env.OBS_HOST || 'ws://192.168.1.96:4455',
   OBS_PASSWORD: process.env.OBS_PASSWORD || 'X6kHTvvnl4PONJtE',
-  
+
   // Reconnection settings
   RECONNECT_INTERVAL: 5000,
 };
@@ -78,7 +78,7 @@ const socket = io(CONFIG.SERVER_URL, {
 
 socket.on('connect', () => {
   console.log(`📡 Connected to cloud server: ${CONFIG.SERVER_URL}`);
-  socket.emit('obs:agent:identify', { 
+  socket.emit('obs:agent:identify', {
     obsConnected,
     timestamp: new Date().toISOString()
   });
@@ -93,10 +93,10 @@ socket.on('obs:command', async (data) => {
   console.log(`📨 Received command: ${data.command}`, data.sceneName || '');
 
   if (!obsConnected) {
-    socket.emit('obs:command:result', { 
-      success: false, 
+    socket.emit('obs:command:result', {
+      success: false,
       error: 'OBS is not connected',
-      command: data.command 
+      command: data.command
     });
     return;
   }
@@ -106,8 +106,8 @@ socket.on('obs:command', async (data) => {
 
     switch (data.command) {
       case 'SetCurrentProgramScene':
-        result = await obs.call('SetCurrentProgramScene', { 
-          sceneName: data.sceneName 
+        result = await obs.call('SetCurrentProgramScene', {
+          sceneName: data.sceneName
         });
         console.log(`✅ Switched to scene: ${data.sceneName}`);
         break;
@@ -160,18 +160,18 @@ socket.on('obs:command', async (data) => {
         console.log(`✅ Executed: ${data.command}`);
     }
 
-    socket.emit('obs:command:result', { 
-      success: true, 
+    socket.emit('obs:command:result', {
+      success: true,
       command: data.command,
-      result 
+      result
     });
 
   } catch (err) {
     console.error(`❌ Command failed: ${err.message}`);
-    socket.emit('obs:command:result', { 
-      success: false, 
+    socket.emit('obs:command:result', {
+      success: false,
       error: err.message,
-      command: data.command 
+      command: data.command
     });
   }
 });

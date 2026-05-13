@@ -9,14 +9,20 @@ const { initializeDatabase } = require('./db/schema.cjs');
 const db = initializeDatabase();
 console.log('✅ Database initialized');
 
+const WhatsAppManager = require('./whatsapp/manager.cjs');
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: ['http://localhost:5173', 'http://localhost:3000'],
+    origin: ['http://localhost:5173', 'http://localhost:3000', 'https://bountiful-purpose-production.up.railway.app'],
     methods: ['GET', 'POST', 'PUT', 'DELETE']
   }
 });
+
+// Initialize WhatsApp Manager
+const waManager = new WhatsAppManager(db, io);
+waManager.initialize().catch(err => console.error('WhatsApp Init Error:', err));
 
 // Shared OBS state
 const obsState = {
@@ -27,7 +33,7 @@ const obsState = {
 
 // Middleware
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://localhost:3000'],
+  origin: ['http://localhost:5173', 'http://localhost:3000', 'https://bountiful-purpose-production.up.railway.app'],
   credentials: true
 }));
 app.use(express.json());
@@ -45,6 +51,7 @@ app.use('/api/notifications', require('./routes/notifications.cjs')(db));
 app.use('/api/content', require('./routes/content.cjs')(db));
 app.use('/api/obs', require('./routes/obs.cjs')(db, io, obsState));
 app.use('/api/admin', require('./routes/admin.cjs')(db, io));
+app.use('/api/whatsapp', require('./routes/whatsapp.cjs')(db, io, waManager));
 
 // Health check
 app.get('/api/health', (req, res) => {

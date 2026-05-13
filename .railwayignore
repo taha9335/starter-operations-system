@@ -1,0 +1,7 @@
+node_modules
+OBS.zip
+OBS/obs-agent.exe
+OBS/node_modules
+*.exe
+*.zip
+.git

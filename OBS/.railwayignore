@@ -1,0 +1,5 @@
+node_modules
+obs-agent.exe
+uploads
+dist
+.env

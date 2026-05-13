@@ -18,7 +18,7 @@ export default function Admin() {
     try {
       const [sR, uR, wR, aR] = await Promise.all([
         apiFetch('/admin/stats'), apiFetch('/admin/users'),
-        apiFetch('/admin/whatsapp-accounts'), apiFetch('/admin/activity-log')
+        apiFetch('/whatsapp/accounts'), apiFetch('/admin/activity-log')
       ])
       setStats(await sR.json()); setUsers(await uR.json())
       setWaAccounts(await wR.json()); setActivityLog(await aR.json())
@@ -49,6 +49,11 @@ export default function Admin() {
     if (confirm('Deactivate this WhatsApp account?')) {
       await apiFetch(`/admin/whatsapp-accounts/${id}`, { method: 'DELETE' }); load()
     }
+  }
+
+  const reconnectWa = async (id) => {
+    await apiFetch(`/whatsapp/accounts/${id}/reconnect`, { method: 'POST' })
+    load()
   }
 
   const tabs = [
@@ -127,17 +132,41 @@ export default function Admin() {
           <div style={{display:'flex',justifyContent:'flex-end',marginBottom:16}}>
             <button className="btn btn-primary" onClick={() => setShowWaForm(true)}><Plus size={16}/> Add Account</button>
           </div>
-          <div style={{display:'flex',flexDirection:'column',gap:10}}>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(300px, 1fr))',gap:20}}>
             {waAccounts.map(a => (
-              <div key={a.id} className="card" style={{display:'flex',alignItems:'center',gap:16,borderLeft:`4px solid ${a.color}`}}>
-                <div style={{flex:1}}>
-                  <div style={{fontWeight:600,fontSize:16}}>{a.name}</div>
-                  <div style={{display:'flex',gap:8,marginTop:4}}>
-                    <span className="wa-badge" style={{background:a.color+'22',color:a.color}}>{a.label}</span>
-                    <span style={{fontSize:12,color:a.is_active?'var(--success)':'var(--danger)'}}>{a.is_active?'Active':'Inactive'}</span>
+              <div key={a.id} className="card" style={{display:'flex',flexDirection:'column',gap:16,borderTop:`4px solid ${a.color}`}}>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
+                  <div>
+                    <div style={{fontWeight:600,fontSize:16}}>{a.name}</div>
+                    <div style={{display:'flex',gap:8,marginTop:4}}>
+                      <span className="wa-badge" style={{background:a.color+'22',color:a.color}}>{a.label}</span>
+                      <span style={{fontSize:12,fontWeight:600,color:
+                        a.connection_status === 'connected' ? 'var(--success)' : 
+                        a.connection_status === 'qr_ready' ? 'var(--accent)' : 'var(--danger)'
+                      }}>
+                        {a.connection_status.replace('_', ' ').toUpperCase()}
+                      </span>
+                    </div>
                   </div>
+                  <button className="btn btn-ghost btn-sm" onClick={() => deleteWa(a.id)}>Remove</button>
                 </div>
-                <button className="btn btn-danger btn-sm" onClick={() => deleteWa(a.id)}>Remove</button>
+
+                {a.connection_status === 'qr_ready' && a.qr_code && (
+                  <div style={{textAlign:'center',background:'white',padding:10,borderRadius:8}}>
+                    <img src={a.qr_code} alt="QR Code" style={{width:'100%',maxWidth:200}} />
+                    <div style={{fontSize:12,color:'#333',marginTop:8}}>Scan with WhatsApp</div>
+                  </div>
+                )}
+
+                {a.connection_status === 'disconnected' && (
+                  <button className="btn btn-secondary btn-block" onClick={() => reconnectWa(a.id)}>Connect Account</button>
+                )}
+
+                {a.connection_status === 'connected' && (
+                  <div style={{textAlign:'center',padding:20,background:'var(--success)11',borderRadius:8,color:'var(--success)',fontSize:14,fontWeight:500}}>
+                    Account Connected & Syncing
+                  </div>
+                )}
               </div>
             ))}
           </div>

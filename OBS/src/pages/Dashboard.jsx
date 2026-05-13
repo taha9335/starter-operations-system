@@ -22,6 +22,8 @@ export default function Dashboard() {
   const [filterAccount, setFilterAccount] = useState('')
   const [showNew, setShowNew] = useState(false)
   const [showDetail, setShowDetail] = useState(null)
+  const [messages, setMessages] = useState([])
+  const [newMessage, setNewMessage] = useState('')
   const [form, setForm] = useState({ account_id: '', customer_nickname: '', notes: '' })
 
   const load = async () => {
@@ -36,11 +38,46 @@ export default function Dashboard() {
   useEffect(() => {
     if (!socket) return
     const handler = () => load()
+    const msgHandler = (data) => {
+      if (showDetail && data.conversationId === showDetail.id) {
+        setMessages(prev => [...prev, data.message])
+        // Auto scroll
+        setTimeout(() => {
+          const container = document.getElementById('chat-container')
+          if (container) container.scrollTop = container.scrollHeight
+        }, 100)
+      }
+    }
+    
     socket.on('conversation:created', handler)
     socket.on('conversation:updated', handler)
     socket.on('conversation:stage_changed', handler)
-    return () => { socket.off('conversation:created', handler); socket.off('conversation:updated', handler); socket.off('conversation:stage_changed', handler) }
-  }, [socket])
+    socket.on('whatsapp:message', msgHandler)
+    
+    return () => { 
+      socket.off('conversation:created', handler)
+      socket.off('conversation:updated', handler)
+      socket.off('conversation:stage_changed', handler)
+      socket.off('whatsapp:message', msgHandler)
+    }
+  }, [socket, showDetail])
+
+  useEffect(() => {
+    if (showDetail) {
+      loadMessages(showDetail.id)
+    }
+  }, [showDetail])
+
+  const loadMessages = async (id) => {
+    try {
+      const res = await apiFetch(`/whatsapp/messages/${id}`)
+      setMessages(await res.json())
+      setTimeout(() => {
+        const container = document.getElementById('chat-container')
+        if (container) container.scrollTop = container.scrollHeight
+      }, 100)
+    } catch {}
+  }
 
   const createConvo = async (e) => {
     e.preventDefault()
@@ -57,6 +94,33 @@ export default function Dashboard() {
       await apiFetch(`/conversations/${id}/stage`, { method: 'PUT', body: JSON.stringify({ stage }) })
       load()
     } catch {}
+  }
+
+  const sendMessage = async (e) => {
+    e.preventDefault()
+    if (!newMessage.trim()) return
+    const content = newMessage
+    setNewMessage('')
+    
+    try {
+      await apiFetch('/whatsapp/send', { 
+        method: 'POST', 
+        body: JSON.stringify({ conversationId: showDetail.id, content }) 
+      })
+      // The message will appear via socket or we can optimistically add it
+      setMessages(prev => [...prev, {
+        id: Date.now(),
+        sender_type: 'staff',
+        content,
+        timestamp: new Date().toISOString()
+      }])
+      setTimeout(() => {
+        const container = document.getElementById('chat-container')
+        if (container) container.scrollTop = container.scrollHeight
+      }, 100)
+    } catch {
+      alert('Failed to send message. Make sure WhatsApp is connected.')
+    }
   }
 
   const filtered = filterAccount ? conversations.filter(c => c.account_id == filterAccount) : conversations
@@ -146,31 +210,71 @@ export default function Dashboard() {
       {/* Conversation Detail Modal */}
       {showDetail && (
         <div className="modal-overlay" onClick={() => setShowDetail(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{maxWidth:620}}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{maxWidth:700, height: '80vh', display: 'flex', flexDirection: 'column'}}>
             <div className="modal-header">
-              <h3 className="modal-title">{showDetail.customer_nickname}</h3>
+              <h3 className="modal-title">{showDetail.customer_nickname} {showDetail.customer_phone ? `(${showDetail.customer_phone})` : ''}</h3>
               <button className="btn btn-ghost btn-icon" onClick={() => setShowDetail(null)}><X size={18} /></button>
             </div>
-            <div className="modal-body">
-              <div style={{display:'flex',gap:8,marginBottom:16,flexWrap:'wrap'}}>
+            <div className="modal-body" style={{flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0}}>
+              {/* Top info bar */}
+              <div style={{display:'flex',gap:8,padding: '12px 20px', background: 'rgba(255,255,255,0.05)', borderBottom: '1px solid rgba(255,255,255,0.1)'}}>
                 <span className="wa-badge" style={{background:(showDetail.account_color||'#25D366')+'22',color:showDetail.account_color}}>{showDetail.account_label}</span>
                 <span className={`badge-stage stage-${showDetail.stage}`}>{STAGES.find(s=>s.key===showDetail.stage)?.label}</span>
+                <div style={{marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8}}>
+                  <span style={{fontSize: 12, color: 'var(--text-muted)'}}>Stage:</span>
+                  <select 
+                    value={showDetail.stage} 
+                    onChange={e => { moveStage(showDetail.id, e.target.value); setShowDetail({...showDetail, stage: e.target.value}) }}
+                    style={{padding: '2px 8px', fontSize: 12, background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 4, color: 'white'}}
+                  >
+                    {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                  </select>
+                </div>
               </div>
-              {showDetail.notes && <div style={{fontSize:14,color:'var(--text-secondary)',marginBottom:20,lineHeight:1.6,whiteSpace:'pre-wrap'}}>{showDetail.notes}</div>}
-              <div className="form-group" style={{marginBottom:16}}>
-                <label className="form-label">Move to Stage</label>
-                <select value={showDetail.stage} onChange={e => { moveStage(showDetail.id, e.target.value); setShowDetail({...showDetail, stage: e.target.value}) }}>
-                  {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-                </select>
+
+              {/* Chat messages */}
+              <div id="chat-container" style={{flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 12}}>
+                {showDetail.notes && (
+                  <div style={{alignSelf: 'center', background: 'rgba(255,255,255,0.05)', padding: '10px 15px', borderRadius: 8, fontSize: 13, color: 'var(--text-secondary)', marginBottom: 10, maxWidth: '80%'}}>
+                    <strong>Notes:</strong> {showDetail.notes}
+                  </div>
+                )}
+                
+                {messages.length === 0 ? (
+                  <div style={{textAlign: 'center', color: 'var(--text-muted)', marginTop: 40, fontSize: 14}}>No messages yet</div>
+                ) : (
+                  messages.map(m => (
+                    <div key={m.id} style={{
+                      maxWidth: '80%',
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      fontSize: 14,
+                      lineHeight: 1.5,
+                      alignSelf: m.sender_type === 'customer' ? 'flex-start' : 'flex-end',
+                      background: m.sender_type === 'customer' ? 'rgba(255,255,255,0.1)' : 'var(--primary)',
+                      color: 'white',
+                      borderBottomLeftRadius: m.sender_type === 'customer' ? 2 : 12,
+                      borderBottomRightRadius: m.sender_type === 'staff' ? 2 : 12,
+                    }}>
+                      <div style={{whiteSpace: 'pre-wrap'}}>{m.content}</div>
+                      <div style={{fontSize: 10, opacity: 0.7, marginTop: 4, textAlign: 'right'}}>
+                        {new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
-              <div style={{fontSize:12,color:'var(--text-muted)'}}>
-                Created: {new Date(showDetail.created_at).toLocaleString()}<br/>
-                Updated: {new Date(showDetail.updated_at).toLocaleString()}
-                {showDetail.worker_name && <><br/>Assigned to: {showDetail.worker_name}</>}
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={() => setShowDetail(null)}>Close</button>
+
+              {/* Chat Input */}
+              <form onSubmit={sendMessage} style={{padding: 20, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', gap: 10}}>
+                <input 
+                  value={newMessage} 
+                  onChange={e => setNewMessage(e.target.value)}
+                  placeholder="Type a message..." 
+                  style={{flex: 1, padding: '10px 16px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white'}}
+                />
+                <button type="submit" className="btn btn-primary" disabled={!newMessage.trim()}>Send</button>
+              </form>
             </div>
           </div>
         </div>
