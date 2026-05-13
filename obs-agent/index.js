@@ -21,7 +21,7 @@ const CONFIG = {
   
   // OBS WebSocket settings
   OBS_HOST: process.env.OBS_HOST || 'ws://192.168.1.96:4455',
-  OBS_PASSWORD: process.env.OBS_PASSWORD || 'X6kHTvwnI4PONjtE',
+  OBS_PASSWORD: process.env.OBS_PASSWORD || 'X6kHTvvnl4PONJtE',
   
   // Reconnection settings
   RECONNECT_INTERVAL: 5000,
