@@ -24,13 +24,21 @@ module.exports = (db, io, waManager) => {
   });
 
   // Get message history for a conversation
-  router.get('/messages/:conversationId', authenticateToken, (req, res) => {
+  router.get('/messages/:conversationId', authenticateToken, async (req, res) => {
     try {
+      const convoId = req.params.conversationId;
+      const convo = db.prepare('SELECT account_id FROM conversations WHERE id = ?').get(convoId);
+      
+      if (convo) {
+        // Sync recent history from WhatsApp first
+        await waManager.syncHistory(convo.account_id, convoId);
+      }
+
       const messages = db.prepare(`
         SELECT * FROM messages 
         WHERE conversation_id = ? 
         ORDER BY timestamp ASC
-      `).all(req.params.conversationId);
+      `).all(convoId);
       res.json(messages);
     } catch (err) {
       res.status(500).json({ error: err.message });

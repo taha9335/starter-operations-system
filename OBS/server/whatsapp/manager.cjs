@@ -167,7 +167,51 @@ class WhatsAppManager {
       VALUES (?, 'staff', ?, ?)
     `).run(conversationId, content, msg.id.id);
 
+    // Emit back to UI
+    this.io.emit('whatsapp:message', {
+      conversationId,
+      message: {
+        id: Date.now(),
+        sender_type: 'staff',
+        content,
+        timestamp: new Date().toISOString()
+      }
+    });
+
     return msg;
+  }
+
+  async syncHistory(accountId, conversationId, limit = 20) {
+    const client = this.clients.get(accountId);
+    if (!client) return;
+
+    const conversation = this.db.prepare('SELECT customer_phone FROM conversations WHERE id = ?').get(conversationId);
+    if (!conversation || !conversation.customer_phone) return;
+
+    try {
+      const chatId = `${conversation.customer_phone}@c.us`;
+      const chat = await client.getChatById(chatId);
+      const messages = await chat.fetchMessages({ limit });
+
+      for (const m of messages) {
+        // Only save if not exists
+        const exists = this.db.prepare('SELECT id FROM messages WHERE message_id = ?').get(m.id.id);
+        if (!exists) {
+          this.db.prepare(`
+            INSERT INTO messages (conversation_id, sender_type, content, message_id, timestamp)
+            VALUES (?, ?, ?, ?, ?)
+          `).run(
+            conversationId, 
+            m.fromMe ? 'staff' : 'customer', 
+            m.body, 
+            m.id.id, 
+            new Date(m.timestamp * 1000).toISOString()
+          );
+        }
+      }
+    } catch (err) {
+      console.error('History sync error:', err);
+    }
   }
 
   async restartClient(accountId) {

@@ -208,75 +208,118 @@ export default function Dashboard() {
       )}
 
       {/* Conversation Detail Modal */}
+      {/* Small Chat Popup Window */}
       {showDetail && (
-        <div className="modal-overlay" onClick={() => setShowDetail(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{maxWidth:700, height: '80vh', display: 'flex', flexDirection: 'column'}}>
-            <div className="modal-header">
-              <h3 className="modal-title">{showDetail.customer_nickname} {showDetail.customer_phone ? `(${showDetail.customer_phone})` : ''}</h3>
-              <button className="btn btn-ghost btn-icon" onClick={() => setShowDetail(null)}><X size={18} /></button>
+        <div style={{
+          position: 'fixed',
+          bottom: 20,
+          right: 20,
+          width: 400,
+          height: 600,
+          background: 'rgba(25, 25, 35, 0.95)',
+          backdropFilter: 'blur(20px)',
+          borderRadius: 20,
+          boxShadow: '0 20px 50px rgba(0,0,0,0.5)',
+          display: 'flex',
+          flexDirection: 'column',
+          zIndex: 1000,
+          border: '1px solid rgba(255,255,255,0.1)',
+          animation: 'slideUp 0.3s ease-out'
+        }}>
+          <div style={{
+            padding: '16px 20px',
+            borderBottom: '1px solid rgba(255,255,255,0.1)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            background: 'rgba(255,255,255,0.03)',
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20
+          }}>
+            <div style={{display:'flex', alignItems:'center', gap:10}}>
+              <div style={{width:10, height:10, borderRadius:'50%', background: showDetail.account_color || 'var(--primary)'}}></div>
+              <span style={{fontWeight:700, fontSize:15}}>{showDetail.customer_nickname}</span>
             </div>
-            <div className="modal-body" style={{flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0}}>
-              {/* Top info bar */}
-              <div style={{display:'flex',gap:8,padding: '12px 20px', background: 'rgba(255,255,255,0.05)', borderBottom: '1px solid rgba(255,255,255,0.1)'}}>
-                <span className="wa-badge" style={{background:(showDetail.account_color||'#25D366')+'22',color:showDetail.account_color}}>{showDetail.account_label}</span>
-                <span className={`badge-stage stage-${showDetail.stage}`}>{STAGES.find(s=>s.key===showDetail.stage)?.label}</span>
-                <div style={{marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8}}>
-                  <span style={{fontSize: 12, color: 'var(--text-muted)'}}>Stage:</span>
-                  <select 
-                    value={showDetail.stage} 
-                    onChange={e => { moveStage(showDetail.id, e.target.value); setShowDetail({...showDetail, stage: e.target.value}) }}
-                    style={{padding: '2px 8px', fontSize: 12, background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 4, color: 'white'}}
-                  >
-                    {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              {/* Chat messages */}
-              <div id="chat-container" style={{flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 12}}>
-                {showDetail.notes && (
-                  <div style={{alignSelf: 'center', background: 'rgba(255,255,255,0.05)', padding: '10px 15px', borderRadius: 8, fontSize: 13, color: 'var(--text-secondary)', marginBottom: 10, maxWidth: '80%'}}>
-                    <strong>Notes:</strong> {showDetail.notes}
-                  </div>
-                )}
-                
-                {messages.length === 0 ? (
-                  <div style={{textAlign: 'center', color: 'var(--text-muted)', marginTop: 40, fontSize: 14}}>No messages yet</div>
-                ) : (
-                  messages.map(m => (
-                    <div key={m.id} style={{
-                      maxWidth: '80%',
-                      padding: '10px 14px',
-                      borderRadius: 12,
-                      fontSize: 14,
-                      lineHeight: 1.5,
-                      alignSelf: m.sender_type === 'customer' ? 'flex-start' : 'flex-end',
-                      background: m.sender_type === 'customer' ? 'rgba(255,255,255,0.1)' : 'var(--primary)',
-                      color: 'white',
-                      borderBottomLeftRadius: m.sender_type === 'customer' ? 2 : 12,
-                      borderBottomRightRadius: m.sender_type === 'staff' ? 2 : 12,
-                    }}>
-                      <div style={{whiteSpace: 'pre-wrap'}}>{m.content}</div>
-                      <div style={{fontSize: 10, opacity: 0.7, marginTop: 4, textAlign: 'right'}}>
-                        {new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* Chat Input */}
-              <form onSubmit={sendMessage} style={{padding: 20, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', gap: 10}}>
-                <input 
-                  value={newMessage} 
-                  onChange={e => setNewMessage(e.target.value)}
-                  placeholder="Type a message..." 
-                  style={{flex: 1, padding: '10px 16px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white'}}
-                />
-                <button type="submit" className="btn btn-primary" disabled={!newMessage.trim()}>Send</button>
-              </form>
-            </div>
+            <button className="btn btn-ghost btn-icon" onClick={() => setShowDetail(null)} style={{width:32, height:32}}><X size={18} /></button>
           </div>
+
+          <div id="chat-container" style={{flex: 1, overflowY: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 12}}>
+            {messages.length === 0 ? (
+              <div style={{textAlign: 'center', color: 'var(--text-muted)', marginTop: 40, fontSize: 13}}>Loading history...</div>
+            ) : (
+              messages.map(m => (
+                <div key={m.id} style={{
+                  maxWidth: '85%',
+                  padding: '10px 14px',
+                  borderRadius: 15,
+                  fontSize: 13,
+                  alignSelf: m.sender_type === 'customer' ? 'flex-start' : 'flex-end',
+                  background: m.sender_type === 'customer' ? 'rgba(255,255,255,0.08)' : 'var(--primary)',
+                  color: 'white',
+                  borderBottomLeftRadius: m.sender_type === 'customer' ? 2 : 15,
+                  borderBottomRightRadius: m.sender_type === 'staff' ? 2 : 15,
+                }}>
+                  <div style={{whiteSpace: 'pre-wrap'}}>{m.content}</div>
+                  <div style={{fontSize: 9, opacity: 0.6, marginTop: 4, textAlign: 'right'}}>
+                    {new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Quick Replies Strip */}
+          <div style={{
+            display: 'flex', 
+            gap: 8, 
+            padding: '8px 15px', 
+            overflowX: 'auto', 
+            background: 'rgba(0,0,0,0.2)',
+            whiteSpace: 'nowrap'
+          }}>
+            {['Hi!', 'Prices?', 'Ready!', 'Paid?'].map(text => (
+              <button 
+                key={text}
+                onClick={() => setNewMessage(text)}
+                style={{
+                  padding: '4px 12px', 
+                  borderRadius: 20, 
+                  background: 'rgba(255,255,255,0.1)', 
+                  border: 'none', 
+                  color: 'white', 
+                  fontSize: 11,
+                  cursor: 'pointer'
+                }}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={sendMessage} style={{padding: 15, background: 'rgba(0,0,0,0.3)', borderBottomLeftRadius: 20, borderBottomRightRadius: 20, display: 'flex', gap: 10}}>
+            <input 
+              value={newMessage} 
+              onChange={e => setNewMessage(e.target.value)}
+              placeholder="Type to reply..." 
+              style={{
+                flex: 1, 
+                padding: '10px 16px', 
+                borderRadius: 12, 
+                background: 'rgba(255,255,255,0.05)', 
+                border: '1px solid rgba(255,255,255,0.1)', 
+                color: 'white',
+                fontSize: 13
+              }}
+              onFocus={() => {
+                // Auto scroll when keyboard might appear
+                setTimeout(() => {
+                  const container = document.getElementById('chat-container')
+                  if (container) container.scrollTop = container.scrollHeight
+                }, 300)
+              }}
+            />
+            <button type="submit" className="btn btn-primary" disabled={!newMessage.trim()} style={{padding:'0 15px'}}>Send</button>
+          </form>
         </div>
       )}
     </div>
